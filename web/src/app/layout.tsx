@@ -3,13 +3,13 @@ import { AppearanceProvider } from "@/components/appearance";
 import type { Metadata } from 'next'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
-import { DM_Sans, Fira_Code } from 'next/font/google'
+import { Geist, Geist_Mono } from 'next/font/google'
 import { CookieConsentBanner } from '@/components/cookie-consent-banner'
 import { getCookieConsent, getLocale } from '@/lib/locale'
 import './globals.css'
 
-const bodyFont = DM_Sans({ variable: '--font-yodev-body', subsets: ['latin'] })
-const monoFont = Fira_Code({ variable: '--font-yodev-mono', subsets: ['latin'] })
+const bodyFont = Geist({ variable: '--font-yodev-body', subsets: ['latin'] })
+const monoFont = Geist_Mono({ variable: '--font-yodev-mono', subsets: ['latin'] })
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
