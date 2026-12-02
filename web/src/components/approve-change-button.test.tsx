@@ -16,10 +16,11 @@ it.each([
   const button = screen.getByRole('button', { name: idle })
 
   fireEvent.click(button)
-  expect(await screen.findByRole('button', { name: pending, busy: true })).toBeDisabled()
+  expect(await screen.findByRole('status')).toHaveTextContent(pending)
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
   fireEvent.click(button)
   expect(action).toHaveBeenCalledTimes(1)
 
   await act(async () => { finish() })
-  expect(screen.getByRole('button', { name: idle, busy: false })).toBeEnabled()
+  expect(screen.getByRole('button', { name: idle })).toBeEnabled()
 })
