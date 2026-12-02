@@ -1,3 +1,4 @@
+import { formatSearchImpressionShare } from '@/lib/format'
 import type { ReactNode } from 'react'
 import { reportMoney, reportInteger } from '@/lib/report-format'
 import type { AnalyticalPageItem } from '@/lib/analytical-pages'
@@ -33,6 +34,7 @@ function valueView(value: unknown, key: string, currency: string, locale: 'fr' |
     const raw = String(value)
     if (key.endsWith('Micros') && /^-?\d+$/.test(raw)) return reportMoney(raw, currency, locale)
     if (['clicks', 'impressions'].includes(key) && /^\d+$/.test(raw)) return reportInteger(raw, locale)
+    if (key === 'impressionShare' && typeof value === 'number') return formatSearchImpressionShare(value, locale)
     if (typeof value === 'number') return value.toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 20 })
     return raw || '—'
   }
@@ -44,12 +46,12 @@ function valueView(value: unknown, key: string, currency: string, locale: 'fr' |
 
 export function AnalyticalRecord({ item, currency, locale }: { item: AnalyticalPageItem; currency: string; locale: 'fr' | 'en' }) {
   const record = item.value && typeof item.value === 'object' && !Array.isArray(item.value) ? item.value as Record<string, unknown> : { value: item.value }
-  const title = ['label', 'name', 'title', 'searchTerm', 'text', 'domain'].map((key) => record[key]).find((value) => typeof value === 'string' && value.length) as string | undefined
-  const metrics = ['impressions', 'clicks', 'costMicros', 'conversions', 'conversionValueMicros'].filter((key) => record[key] !== undefined)
+  const title = ['label', 'name', 'title', 'searchTerm', 'text', 'domain', 'campaignName'].map((key) => record[key]).find((value) => typeof value === 'string' && value.length) as string | undefined
+  const metrics = ['impressions', 'clicks', 'costMicros', 'conversions', 'conversionValueMicros', 'impressionShare'].filter((key) => record[key] !== undefined)
   return <article data-analytical-record className="min-w-0 rounded-md border bg-card p-5">
     <h2 className="break-words font-semibold">{title ?? `${locale === 'en' ? 'Result' : 'Résultat'} ${item.position}`}</h2>
-    <p className="mt-1 break-words text-xs text-muted-foreground">#{item.position}{typeof record.campaignName === 'string' ? ` · ${record.campaignName}` : ''}{typeof record.adGroupName === 'string' ? ` · ${record.adGroupName}` : ''}</p>
+    <p className="mt-1 break-words text-xs text-muted-foreground">#{item.position}{typeof record.campaignName === 'string' && record.campaignName !== title ? ` · ${record.campaignName}` : ''}{typeof record.adGroupName === 'string' ? ` · ${record.adGroupName}` : ''}</p>
     {metrics.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{metrics.map((key) => <div key={key} className="min-w-0"><dt className="text-xs text-muted-foreground">{fieldLabel(key, locale)}</dt><dd className="mt-1 break-words text-sm font-medium">{valueView(record[key], key, currency, locale)}</dd></div>)}</dl>}
-    <details className="mt-4"><summary className="cursor-pointer text-sm underline">{locale === 'en' ? 'All collected details' : 'Tous les détails collectés'}</summary><dl className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">{Object.entries(record).map(([key, value]) => <div key={key} className="min-w-0 rounded-lg bg-muted p-3"><dt className="mb-1 text-xs font-medium text-muted-foreground">{fieldLabel(key, locale)}</dt><dd className="whitespace-pre-wrap break-words text-sm">{valueView(value, key, currency, locale)}</dd></div>)}</dl></details>
+    <details className="mt-4"><summary className="cursor-pointer text-sm underline">{locale === 'en' ? 'All collected details' : 'Tous les détails collectés'}</summary><dl className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">{Object.keys(record).map((key) => <div key={key} className="min-w-0 rounded-lg bg-muted p-3"><dt className="mb-1 text-xs font-medium text-muted-foreground">{fieldLabel(key, locale)}</dt><dd className="whitespace-pre-wrap break-words text-sm">{valueView(record[key], key, currency, locale)}</dd></div>)}</dl></details>
   </article>
 }
