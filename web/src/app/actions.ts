@@ -25,7 +25,7 @@ import { decryptSecret } from '@/lib/crypto'
 import { getPublicShare, getWorkspaceClient, getWorkspaceConnection } from '@/lib/data'
 import { requireCapability } from '@/lib/entitlements'
 import { authUser } from '@/lib/auth-identities'
-import { featureEnabled, privateApiWorkspaceAllowed, requireFeature, requireGoogleMutationKind, requireWritableProduct } from '@/lib/feature-flags'
+import { featureEnabled, privateApiWorkspaceAllowed, requireFeature, requireGoogleMutationCustomer, requireGoogleMutationKind, requireWritableProduct } from '@/lib/feature-flags'
 import { GoogleAdsError, GoogleAdsGateway, revokeGoogleOAuthToken, type AtomicGoogleAdsOperation } from '@/lib/google-ads'
 import {
   currentKeywordCreationContext,
@@ -638,6 +638,7 @@ export async function requestGoogleAdsChange(formData: FormData) {
     }
     const client = await getWorkspaceClient(workspace.id, input.clientId)
     if (!client || client.id !== input.clientId) throw new Error('Compte client introuvable.')
+    requireGoogleMutationCustomer(client.googleCustomerId)
     const connection = await getWorkspaceConnection(workspace.id)
     if (!connection) throw new Error('Connexion Google Ads absente.')
     const gateway = new GoogleAdsGateway(connection)
@@ -862,6 +863,7 @@ export async function requestAtomicGoogleAdsBatch(formData: FormData) {
     const client = await getWorkspaceClient(workspace.id, sources[0].clientId)
     const connection = await getWorkspaceConnection(workspace.id)
     if (!client || !connection) throw new Error('Le compte ou sa connexion Google Ads est introuvable.')
+    requireGoogleMutationCustomer(client.googleCustomerId)
     const gateway = new GoogleAdsGateway(connection)
     const storedSources = sources.map((source) => storedAtomicBatchSourceSchema.parse({
       id: source.id,
@@ -967,6 +969,7 @@ export async function approveGoogleAdsChange(formData: FormData) {
     const client = await getWorkspaceClient(workspace.id, claimed.clientId)
     const connection = await getWorkspaceConnection(workspace.id)
     if (!client || !connection) throw new Error('Le compte ou sa connexion Google Ads est introuvable.')
+    requireGoogleMutationCustomer(client.googleCustomerId)
     const gateway = new GoogleAdsGateway(connection)
     const payloadBase = z.object({ campaignId: z.string() }).parse(claimed.payload)
     const currentCampaign = await gateway.campaignMutationState(client.googleCustomerId, payloadBase.campaignId)

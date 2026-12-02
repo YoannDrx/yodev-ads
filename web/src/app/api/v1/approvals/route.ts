@@ -3,6 +3,7 @@ import { apiData, apiError, ApiV1Error, authenticateApiRequest } from '@/lib/api
 import { createApiApproval, getApiApprovalContext, listApiApprovals } from '@/lib/api-v1-repository'
 import { stateHash } from '@/lib/approval-state'
 import { assertBudgetChangeSafety } from '@/lib/budget-safety'
+import { googleMutationCustomerAllowed } from '@/lib/feature-flags'
 import { GoogleAdsGateway } from '@/lib/google-ads'
 
 export async function GET(request: Request) {
@@ -51,6 +52,9 @@ export async function POST(request: Request) {
       clientId: input.clientId,
     })
     if (!client) throw new ApiV1Error('CLIENT_NOT_FOUND', 'Client not found', 404)
+    if (!googleMutationCustomerAllowed(client.googleCustomerId)) {
+      throw new ApiV1Error('CUSTOMER_NOT_IN_CANARY', 'Google Ads mutations are restricted to canary accounts', 403)
+    }
     if (!connection) throw new ApiV1Error('GOOGLE_NOT_CONNECTED', 'Google Ads connection is unavailable', 409)
 
     const gateway = new GoogleAdsGateway(connection)
