@@ -238,7 +238,6 @@ export const ASSET_PERFORMANCE_GAQL = `SELECT campaign.id,
               asset_group_asset.field_type,
               asset_group_asset.status,
               asset_group_asset.primary_status,
-              asset_group_asset.performance_label,
               segments.date,
               metrics.impressions,
               metrics.clicks,
@@ -286,7 +285,7 @@ export const CAMPAIGN_AUDIENCE_PERFORMANCE_GAQL = `SELECT campaign.id,
               campaign.name,
               campaign_criterion.criterion_id,
               campaign_criterion.bid_modifier,
-              user_list.name,
+              campaign_criterion.display_name,
               metrics.impressions,
               metrics.clicks,
               metrics.cost_micros,
@@ -303,7 +302,7 @@ export const AD_GROUP_AUDIENCE_PERFORMANCE_GAQL = `SELECT campaign.id,
               ad_group.name,
               ad_group_criterion.criterion_id,
               ad_group_criterion.bid_modifier,
-              user_list.name,
+              ad_group_criterion.display_name,
               metrics.impressions,
               metrics.clicks,
               metrics.cost_micros,
@@ -1386,14 +1385,13 @@ export class GoogleAdsGateway {
   async campaignAudiencePerformance(customerId: string): Promise<CampaignAudiencePerformance[]> {
     type Row = {
       campaign?: { id?: string; name?: string }
-      campaignCriterion?: { criterionId?: string; bidModifier?: number }
-      userList?: { name?: string }
+      campaignCriterion?: { criterionId?: string; bidModifier?: number; displayName?: string }
       metrics?: { impressions?: string; clicks?: string; costMicros?: string; conversions?: number; conversionsValue?: number }
     }
     const rows = await this.search<Row>(customerId, CAMPAIGN_AUDIENCE_PERFORMANCE_GAQL)
-    return rows.map(({ campaign, campaignCriterion, userList, metrics }) => ({
+    return rows.map(({ campaign, campaignCriterion, metrics }) => ({
       key: `${campaign?.id ?? ''}:${campaignCriterion?.criterionId ?? ''}`,
-      label: userList?.name ?? `Audience ${campaignCriterion?.criterionId ?? 'inconnue'}`,
+      label: campaignCriterion?.displayName || `Audience ${campaignCriterion?.criterionId ?? 'inconnue'}`,
       campaignId: campaign?.id ?? '',
       campaignName: campaign?.name ?? 'Campagne sans nom',
       criterionId: campaignCriterion?.criterionId ?? '',
@@ -1410,14 +1408,13 @@ export class GoogleAdsGateway {
     type Row = {
       campaign?: { id?: string; name?: string }
       adGroup?: { id?: string; name?: string }
-      adGroupCriterion?: { criterionId?: string; bidModifier?: number }
-      userList?: { name?: string }
+      adGroupCriterion?: { criterionId?: string; bidModifier?: number; displayName?: string }
       metrics?: { impressions?: string; clicks?: string; costMicros?: string; conversions?: number; conversionsValue?: number }
     }
     const rows = await this.search<Row>(customerId, AD_GROUP_AUDIENCE_PERFORMANCE_GAQL)
-    return rows.map(({ campaign, adGroup, adGroupCriterion, userList, metrics }) => ({
+    return rows.map(({ campaign, adGroup, adGroupCriterion, metrics }) => ({
       key: `${adGroup?.id ?? ''}:${adGroupCriterion?.criterionId ?? ''}`,
-      label: `${userList?.name ?? `Audience ${adGroupCriterion?.criterionId ?? 'inconnue'}`} · ${adGroup?.name ?? 'Groupe sans nom'}`,
+      label: `${adGroupCriterion?.displayName || `Audience ${adGroupCriterion?.criterionId ?? 'inconnue'}`} · ${adGroup?.name ?? 'Groupe sans nom'}`,
       campaignId: campaign?.id ?? '',
       campaignName: campaign?.name ?? 'Campagne sans nom',
       adGroupId: adGroup?.id ?? '',
