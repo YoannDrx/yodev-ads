@@ -201,6 +201,14 @@ export const AUCTION_INSIGHTS_GAQL = `SELECT segments.auction_insight_domain,
        ORDER BY metrics.auction_insight_search_impression_share DESC
        LIMIT 500`
 
+const SEARCH_IMPRESSION_SHARE_GAQL = `SELECT campaign.id, campaign.name, metrics.search_impression_share
+       FROM campaign
+       WHERE campaign.advertising_channel_type = 'SEARCH'
+         AND campaign.status != 'REMOVED'
+         AND segments.date DURING LAST_30_DAYS
+       ORDER BY metrics.search_impression_share DESC
+       LIMIT 500`
+
 export const PMAX_PLACEMENTS_GAQL = `SELECT campaign.id,
               campaign.name,
               performance_max_placement_view.display_name,
@@ -394,7 +402,7 @@ export type GeographicPerformance = BreakdownPerformance & {
 export type AuctionInsight = {
   campaignId: string
   campaignName: string
-  domain: string
+  domain: string | null
   impressionShare: number | null
   overlapRate: number | null
   positionAboveRate: number | null
@@ -964,11 +972,13 @@ export class GoogleAdsGateway {
         failure.message || `Google Ads a répondu avec le statut ${response.status}`,
         response.status,
         requestId ?? failure.requestId,
+        data.error?.details?.flatMap((detail) => (detail.errors ?? []).flatMap((error) =>
+          Object.entries(error.errorCode ?? {}).map(([family, code]) => `${family}.${code}`))) ?? [],
       )
     }
   }
 
-  private async search<T>(customerId: string, query: string): Promise<T[]> {
+  private async search<T>(customerId: string, query: string, report?: GoogleQueryCoverage['report']): Promise<T[]> {
     if (this.reportWindow) query = query.replaceAll('segments.date DURING LAST_30_DAYS', `segments.date BETWEEN '${this.reportWindow.from}' AND '${this.reportWindow.through}'`)
     const normalized = normalizeCustomerId(customerId)
     return withWorkDeadline(Date.now() + 25_000, async () => {
@@ -998,7 +1008,7 @@ export class GoogleAdsGateway {
       } while (pageToken)
       const limitMatch = query.match(/\bLIMIT\s+(\d+)\s*$/i)
       const limit = limitMatch ? Number(limitMatch[1]) : null
-      this.queryCoverage.push({ queryHash: createHash('sha256').update(query).digest('hex'), rows: rows.length, pages, bytes, limit, state: limit !== null && rows.length >= limit ? 'limit_reached' : 'query_complete' })
+      this.queryCoverage.push({ ...(report && { report }), queryHash: createHash('sha256').update(query).digest('hex'), rows: rows.length, pages, bytes, limit, state: limit !== null && rows.length >= limit ? 'limit_reached' : 'query_complete' })
       return rows
     })
   }
@@ -1165,7 +1175,20 @@ export class GoogleAdsGateway {
         auctionInsightSearchAbsoluteTopImpressionPercentage?: number
       }
     }
-    const rows = await this.search<Row>(customerId, AUCTION_INSIGHTS_GAQL)
+    let rows: Row[]
+    try {
+      rows = await this.search<Row>(customerId, AUCTION_INSIGHTS_GAQL)
+    } catch (error) {
+      if (!(error instanceof GoogleAdsError) || !error.codes.length || !error.codes.every((code) => code === 'authorizationError.METRIC_ACCESS_DENIED')) throw error
+      const campaigns = await this.search<{ campaign?: Row['campaign']; metrics?: { searchImpressionShare?: number } }>(
+        customerId, SEARCH_IMPRESSION_SHARE_GAQL, 'own_search_impression_share',
+      )
+      return campaigns.flatMap(({ campaign, metrics }) => campaign?.id && typeof metrics?.searchImpressionShare === 'number' ? [{
+        campaignId: campaign.id, campaignName: campaign.name ?? campaign.id, domain: null,
+        impressionShare: metrics.searchImpressionShare, overlapRate: null, positionAboveRate: null,
+        outrankingShare: null, topImpressionPercentage: null, absoluteTopImpressionPercentage: null,
+      }] : [])
+    }
     return rows.flatMap(({ segments, campaign, metrics }) => segments?.auctionInsightDomain ? [{
       campaignId: campaign?.id ?? '',
       campaignName: campaign?.name ?? 'Campagne sans nom',
@@ -2463,6 +2486,7 @@ export class GoogleAdsError extends Error {
     message: string,
     readonly status: number,
     readonly requestId: string | null,
+    readonly codes: readonly string[] = [],
   ) {
     super(message)
     this.name = 'GoogleAdsError'

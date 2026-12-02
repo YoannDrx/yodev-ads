@@ -14,6 +14,11 @@ describe('source coverage qualification', () => {
     }
     expect(googleCollectionCoverageSchema.safeParse({ version: 1, queries: Array.from({ length: 101 }, () => query) }).success).toBe(false)
   })
+  it('labels the own-campaign fallback even when the report has zero rows', () => {
+    const coverage = { version: 1, queries: [{ ...query, rows: 0, state: 'query_complete', report: 'own_search_impression_share' }] }
+    expect(googleCoverageLabel(coverage, 'fr')).toContain('vos campagnes uniquement')
+    expect(googleCoverageLabel(coverage, 'en')).toContain('your campaigns only')
+  })
   it('localizes received, limited and unknown labels without promising all Google activity', () => {
     expect(googleCoverageLabel(undefined, 'fr')).toContain('non vérifiée')
     expect(googleCoverageLabel(undefined, 'en')).toContain('not verified')

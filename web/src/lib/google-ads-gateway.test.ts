@@ -261,6 +261,33 @@ describe('GoogleAdsGateway v25 contracts', () => {
     expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty('developer-token')
   })
 
+  it('uses the account’s Search impression share only when competitor metrics are restricted', async () => {
+    const denial = (code: string) => new Response(JSON.stringify({
+      error: { details: [{ errors: [{ errorCode: { authorizationError: code } }] }] },
+    }), { status: 403 })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(denial('METRIC_ACCESS_DENIED'))
+      .mockResolvedValueOnce(googleResponse([
+        { campaign: { id: '1', name: 'Search' }, metrics: { searchImpressionShare: 0.0999 } },
+        { campaign: { id: '2' }, metrics: {} },
+      ]))
+    const gateway = new GoogleAdsGateway({ encryptedRefreshToken: 'cipher', managerCustomerId: '9999999999' },
+      { from: '2026-11-02', through: '2026-12-01' })
+    await expect(gateway.auctionInsights('1234567890')).resolves.toEqual([
+      expect.objectContaining({ campaignName: 'Search', domain: null, impressionShare: 0.0999, overlapRate: null }),
+    ])
+    const fallback = JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).query
+    expect(fallback).toContain("campaign.advertising_channel_type = 'SEARCH'")
+    expect(fallback).toContain("segments.date BETWEEN '2026-11-02' AND '2026-12-01'")
+    expect(gateway.collectedCoverage().queries).toEqual([expect.objectContaining({ report: 'own_search_impression_share', rows: 2 })])
+
+    fetchMock.mockResolvedValueOnce(denial('USER_PERMISSION_DENIED'))
+    await expect(gateway.auctionInsights('1234567890')).rejects.toThrow('USER_PERMISSION_DENIED')
+    fetchMock.mockResolvedValueOnce(googleResponse([]))
+    await expect(gateway.auctionInsights('1234567890')).resolves.toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
   it('maps extended read-only reports with type-specific fields', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(googleResponse([{ segments: { device: 'MOBILE' }, metrics: { impressions: '10', clicks: '2', costMicros: '3000000', conversions: 1, conversionsValue: 8 } }]))
