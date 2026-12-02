@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { z } from 'zod'
+import { normalizeCustomerId } from '@/lib/ids'
 
 const booleanFlagSchema = z.enum(['0', '1']).default('0')
 
@@ -48,6 +49,30 @@ export function requireFeature(flag: FeatureFlag, message: string) {
 export function requireWritableProduct() {
   requireFeature('googleMutations', 'Les mutations Google Ads sont temporairement désactivées.')
   if (featureEnabled('forceReadOnly')) throw new Error('Le produit est temporairement en lecture seule.')
+}
+
+export const GOOGLE_MUTATION_CANARY_ENVIRONMENT = 'GOOGLE_MUTATION_CANARY_CUSTOMER_IDS'
+
+/**
+ * Comptes Google Ads autorisés à recevoir des mutations pendant une phase canari.
+ * Variable absente ou vide : aucune restriction. Variable définie : tout compte
+ * hors liste est refusé, et une valeur mal formée échoue en mode fermé.
+ */
+export function googleMutationCanaryCustomerIds() {
+  const raw = (process.env[GOOGLE_MUTATION_CANARY_ENVIRONMENT] ?? '').trim()
+  if (!raw) return null
+  return new Set(raw.split(',').map((value) => normalizeCustomerId(value.trim())))
+}
+
+export function googleMutationCustomerAllowed(googleCustomerId: string) {
+  const allowlist = googleMutationCanaryCustomerIds()
+  return allowlist === null || allowlist.has(normalizeCustomerId(googleCustomerId))
+}
+
+export function requireGoogleMutationCustomer(googleCustomerId: string) {
+  if (!googleMutationCustomerAllowed(googleCustomerId)) {
+    throw new Error('Ce compte Google Ads est hors de la liste canari : aucune mutation ne peut y être proposée ni exécutée.')
+  }
 }
 
 export const GOOGLE_MUTATION_KINDS = [
