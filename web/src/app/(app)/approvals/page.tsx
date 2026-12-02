@@ -1,9 +1,10 @@
 import { featureEnabled, googleMutationKindEnabled } from '@/lib/feature-flags'
 import { formatDistanceToNow } from 'date-fns'
 import { enGB, fr } from 'date-fns/locale'
-import { Check, Layers3, ListTodo, MessageCircle, ShieldCheck, X } from 'lucide-react'
+import { Layers3, ListTodo, MessageCircle, ShieldCheck, X } from 'lucide-react'
 import { addApprovalComment, approveGoogleAdsChange, createWorkspaceTask, rejectGoogleAdsChange, requestAtomicGoogleAdsBatch } from '@/app/actions'
 import { FlashMessage } from '@/components/flash-message'
+import { ApproveChangeButton } from '@/components/approve-change-button'
 import { PageHeading } from '@/components/page-heading'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -161,7 +162,7 @@ export default async function ApprovalsPage({
                         </form>
                         {featureEnabled('googleMutations') && !featureEnabled('forceReadOnly') && googleMutationKindEnabled(request.kind) && <form action={approveGoogleAdsChange}>
                           <input type="hidden" name="approvalId" value={request.id} />
-                          <Button size="sm" className="bg-[var(--brand-accent)] text-foreground"><Check className="mr-1 size-4" />{english ? 'Approve' : 'Approuver'}</Button>
+                          <ApproveChangeButton locale={locale} />
                         </form>}
                       </>
                     )}
