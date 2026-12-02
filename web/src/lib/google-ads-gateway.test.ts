@@ -776,8 +776,8 @@ describe('GoogleAdsGateway v25 contracts', () => {
   it('maps v25 change events with stable event identities and field masks', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(googleResponse([{
       changeEvent: {
-        resourceName: 'customers/123/changeEvents/1~0~0',
-        changeDateTime: '2026-08-12 10:30:00+00:00',
+        resourceName: 'customers/123/changeEvents/1786530600000000~0~0',
+        changeDateTime: '2026-08-12 12:30:00',
         changeResourceName: 'customers/123/campaigns/42',
         userEmail: 'operator@example.com',
         clientType: 'GOOGLE_ADS_API',
@@ -790,15 +790,18 @@ describe('GoogleAdsGateway v25 contracts', () => {
     }]))
     const gateway = new GoogleAdsGateway({ encryptedRefreshToken: 'cipher', managerCustomerId: '9999999999' })
     const through = new Date('2026-08-12T12:00:00Z')
-    const from = new Date('2026-08-01T00:00:00Z')
-    await expect(gateway.changeEvents('1234567890', from, through)).resolves.toEqual([expect.objectContaining({
-      resourceName: 'customers/123/changeEvents/1~0~0',
+    const from = new Date('2026-07-31T23:00:00Z')
+    await expect(gateway.changeEvents('1234567890', from, through, 'Europe/Paris')).resolves.toEqual([expect.objectContaining({
+      resourceName: 'customers/123/changeEvents/1786530600000000~0~0',
       changedResourceName: 'customers/123/campaigns/42',
       changedFields: ['status', 'name'],
       clientType: 'GOOGLE_ADS_API',
       changedAt: new Date('2026-08-12T10:30:00Z'),
     })])
-    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('LIMIT 10000')
+    const query = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).query
+    expect(query).toContain("change_event.change_date_time >= '2026-08-01'")
+    expect(query).toContain("change_event.change_date_time < '2026-08-13'")
+    expect(query).toContain('LIMIT 10000')
     await expect(gateway.changeEvents('1234567890', new Date('2026-01-01'), through)).rejects.toThrow('within 30 days')
   })
 

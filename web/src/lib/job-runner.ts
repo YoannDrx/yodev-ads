@@ -322,6 +322,7 @@ async function executeJob(job: ClaimedJob) {
         context.client.googleCustomerId,
         from,
         through,
+        context.client.timezone,
       )
       await withSystemTransaction(async (db) => {
         const recentApprovals = await db.query.approvalRequests.findMany({

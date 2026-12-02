@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { readBoundedResponse, ResponseSizeError } from '@/lib/bounded-response'
 import type { GoogleCollectionCoverage, GoogleQueryCoverage } from '@/lib/google-collection-coverage'
-import { calendarDates } from '@/lib/calendar-window'
+import { accountCalendarDate, calendarDates, shiftCalendarDate } from '@/lib/calendar-window'
 import { remainingWorkMs, workSignal, pauseWithinWorkDeadline, withWorkDeadline } from '@/lib/work-deadline'
 
 import { OAuth2Client } from 'google-auth-library'
@@ -332,8 +332,7 @@ export const GROUP_PLACEMENT_PERFORMANCE_GAQL = `SELECT campaign.id,
        ORDER BY metrics.cost_micros DESC
        LIMIT 500`
 
-export function changeEventsGaql(from: Date, through: Date) {
-  const gaqlDateTime = (value: Date) => value.toISOString().replace('T', ' ').replace('Z', '+00:00')
+export function changeEventsGaql(from: Date, through: Date, timezone = 'UTC') {
   if (from > through || through.getTime() - from.getTime() > 30 * 24 * 60 * 60_000) {
     throw new Error('Google Ads change-event range must be within 30 days')
   }
@@ -348,8 +347,8 @@ export function changeEventsGaql(from: Date, through: Date) {
               change_event.resource_change_operation,
               change_event.changed_fields
        FROM change_event
-       WHERE change_event.change_date_time >= '${gaqlDateTime(from)}'
-         AND change_event.change_date_time <= '${gaqlDateTime(through)}'
+       WHERE change_event.change_date_time >= '${accountCalendarDate(from, timezone)}'
+         AND change_event.change_date_time < '${shiftCalendarDate(accountCalendarDate(through, timezone), 1)}'
        ORDER BY change_event.change_date_time DESC
        LIMIT 10000`
 }
@@ -2065,7 +2064,7 @@ export class GoogleAdsGateway {
     }
   }
 
-  async changeEvents(customerId: string, from: Date, through = new Date()): Promise<GoogleChangeEvent[]> {
+  async changeEvents(customerId: string, from: Date, through = new Date(), timezone = 'UTC'): Promise<GoogleChangeEvent[]> {
     type Row = {
       changeEvent?: {
         resourceName?: string
@@ -2080,11 +2079,13 @@ export class GoogleAdsGateway {
         changedFields?: string | { paths?: string[] }
       }
     }
-    const rows = await this.search<Row>(customerId, changeEventsGaql(from, through))
+    const rows = await this.search<Row>(customerId, changeEventsGaql(from, through, timezone))
     return rows.flatMap(({ changeEvent }) => {
       if (!changeEvent?.resourceName || !changeEvent.changeDateTime) return []
-      const changedAt = new Date(changeEvent.changeDateTime.replace(' ', 'T'))
-      if (Number.isNaN(changedAt.getTime())) return []
+      // Google returns account-local date strings. The resource name carries the absolute event time.
+      const micros = /\/changeEvents\/(\d+)~\d+~\d+$/.exec(changeEvent.resourceName)?.[1]
+      const changedAt = micros ? new Date(Math.floor(Number(micros) / 1000)) : new Date(changeEvent.changeDateTime.replace(' ', 'T'))
+      if (Number.isNaN(changedAt.getTime()) || changedAt < from || changedAt > through) return []
       const changedFields = typeof changeEvent.changedFields === 'string'
         ? changeEvent.changedFields.split(',').map((field) => field.trim()).filter(Boolean)
         : changeEvent.changedFields?.paths ?? []
