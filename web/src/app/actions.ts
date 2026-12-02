@@ -1249,6 +1249,7 @@ export async function approveGoogleAdsChange(formData: FormData) {
       : toUrl('/approvals', 'error', message(error))
   }
   revalidatePath('/dashboard', 'layout')
+  revalidatePath('/approvals')
   redirect(preserveCollectionRecord(target, formData.get('approvalId')))
 }
 

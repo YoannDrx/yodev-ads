@@ -4,7 +4,7 @@ import { enGB, fr } from 'date-fns/locale'
 import { Layers3, ListTodo, MessageCircle, ShieldCheck, X } from 'lucide-react'
 import { addApprovalComment, approveGoogleAdsChange, createWorkspaceTask, rejectGoogleAdsChange, requestAtomicGoogleAdsBatch } from '@/app/actions'
 import { FlashMessage } from '@/components/flash-message'
-import { ApproveChangeButton } from '@/components/approve-change-button'
+import { ApproveChangeButton, ExecutingApprovalRefresh } from '@/components/approve-change-button'
 import { PageHeading } from '@/components/page-heading'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -48,6 +48,7 @@ export default async function ApprovalsPage({
         description={english ? 'An exact trail from intent and discussion through Google Ads validation and final execution.' : 'Une trace exacte entre l’intention, les échanges, la validation Google Ads et l’exécution finale.'}
       />
       <FlashMessage notice={query.notice} error={query.error} locale={locale} />
+      {approvals.some(({ request }) => request.status === 'executing') && <ExecutingApprovalRefresh />}
       <CollectionControls path="/approvals" query={query} page={collection} locale={locale} statuses={COLLECTION_STATUSES.approvals} />
       <div className="mb-5 flex items-center gap-2 text-sm text-muted-foreground">
         <ShieldCheck className="size-4 text-[var(--y-success)]" />

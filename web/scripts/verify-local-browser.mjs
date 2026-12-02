@@ -22,6 +22,13 @@ const env = { ...process.env, NODE_OPTIONS: '', NODE_ENV: 'development', DATABAS
   MAINTENANCE_MODE: '0', FORCE_READ_ONLY: '1',
 }
 for (const name of ['GOOGLE_READS', 'GOOGLE_MUTATIONS', 'SCHEDULER', 'NOTIFICATIONS', 'PUBLIC_API', 'PUBLIC_BETA', 'STRIPE_CHECKOUT', 'CUSTOM_DOMAINS', 'BLOB_UPLOADS', 'SLACK_CONNECTOR', 'TEAMS_CONNECTOR']) env[`${name}_ENABLED`] = '0'
+if (process.env.YODEV_TEST_APPROVAL_CONTROLS === '1') {
+  env.FORCE_READ_ONLY = '0'
+  env.GOOGLE_MUTATIONS_ENABLED = '1'
+  env.GOOGLE_MUTATION_BUDGET_ENABLED = '1'
+  env.GOOGLE_MUTATION_CANARY_CUSTOMER_IDS = '8000000096'
+  env.PLAYWRIGHT_APPROVAL_CONTROLS = '1'
+}
 // Exercise enqueue controls only. Credentials remain blank; no worker is run.
 if (process.env.YODEV_TEST_ANALYTICS_CONTROLS === '1') {
   env.GOOGLE_READS_ENABLED = '1'
